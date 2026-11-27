@@ -59,6 +59,7 @@ git push
 
 ![Плохой пайплайн успешно пропускает код](Screens/badPipeActions.png)
 
+## День 2: жирный образ
 Теперь создадим "жирный" образ для бэкэнда и запустим на нем Trivy.
 Для жирного образа понизим версию питона и уберем - slim - alpine. Дополнительно добавим несколько уязвимых пакетов.
 
@@ -91,6 +92,34 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:lates
 ```
 ![Fatness](Screens/fatnessDoc.png)
 ![Trivy](Screens/FatTrivy.png)
-Потрясающе. 
+Потрясающе. Напишем отдельный воркфлоу для жирного образа. 
+
+```yaml
+name: Trivy Security Gate (fat image)
+on: [push]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4 # тут хорошая практика: берем v4
+
+      - name: Build fat image
+        run: docker build -t notes-backend:fat -f backend/dockerfile.fat_backend ./backend
+
+      - name: Run Trivy (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: notes-backend:fat
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          format: table
+```
+Важная вещь - exit-code: '1' = если Trivy находит хотя бы одну уязвимость уровня CRITICAL (или HIGH, т.к. мы указали оба), шаг завершается с кодом 1, джоба краснеет, и деплой не происходит.
 
 
+![Trivy](Screens/FailGit1Triv.png)
+![Trivy](Screens/FailGit2Triv.png)
+
+В итоге видно, что Trivy не пропускает жирный образ.
