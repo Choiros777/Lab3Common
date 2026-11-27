@@ -1,8 +1,8 @@
 ## День 1: Плохой пайплайн (Bad Practices)
 
-После того, как мы ввели секреты в GithubActions, написалм bad practices.yml.
+После того, как мы ввели секреты в GithubActions, был написан bad practices.yml.
 
-![Плохой пайплайн успешно пропускает код](Screens/Actions.png)
+![Плохой пайплайн](Screens/Actions.png)
 
 ```yml
 name: Bad Pipeline 
@@ -51,6 +51,46 @@ actions/checkout по идее скачивает код из репо на ви
 Да зачем нужен этот кэш pip, если можно каждый раз весело заниматься DIY? 
 GitHub Actions создает чистую виртуальную машину при первом запуске пайплайна. Пайплайн выполняет pip install -r requirements.txt. Он качает 200 МБ из интернета. Это занимает 2 минуты. Нам позарез понадобилось добавить еще 1 комментарий, пайплайн пересобирается, и вот, GitHub Actions снова создает чистую машину. И снова качает те же 200 МБ. Опять 2 минуты.
 
+```bash
+git add .
+git commit -m "bad pipeline"
+git push
+```
 
+![Плохой пайплайн успешно пропускает код](Screens/badPipeActions.png)
+
+Теперь создадим "жирный" образ для бэкэнда и запустим на нем Trivy.
+Для жирного образа понизим версию питона и уберем - slim - alpine. Дополнительно добавим несколько уязвимых пакетов.
+
+```dockerfile
+FROM python:3.11
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    vim \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+EXPOSE 5100
+CMD ["gunicorn", "--bind", "0.0.0.0:5100", "--worker-tmp-dir", "/tmp", "run:app"]
+
+```
+
+```powershell
+docker build -t notes-backend:fat -f backend/dockerfile.fat_backend ./ backend                                 
+docker images | findstr fat     
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --timeout 30m --severity CRITICAL,HIGH notes-backend:fat > trivy_before.txt  
+
+
+```
+![Fatness](Screens/fatnessDoc.png)
+![Trivy](Screens/FatTrivy.png)
+Потрясающе. 
 
 
