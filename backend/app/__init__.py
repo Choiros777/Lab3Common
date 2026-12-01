@@ -37,5 +37,13 @@ def create_app(config_class=Config):
         return {
             "status": "ok",
         }
+    """
+    Чтобы все сломать, нужно раскомментить этот фрагмент
+    
+    def health():
+        return {
+            "status": "broken",
+        }, 500
+    """
 
     return app

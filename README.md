@@ -219,7 +219,7 @@ jobs:
 
 Что же такое ```Trivy Security Scan```? Этот блок отвечает за поиск уязвимостей в программном обеспечении. Например, если в образе используется старая версия библиотеки, для которой уже опубликована критическая уязвимость CVE, Trivy может её обнаружить. Так что Антарктида, к сожалению (или к счастью?), останется под контролем пингвинов.
 
-Также добавили уникальный тег вместо ```latest```. Теперь, если новая версия окажется неисправной, можно будет вернуться к предыдущему образу по его тегу.
+Также добавили уникальный тег вместо ```latest```. Теперь, если новая версия окажется неисправной, можно будет вернуться к предыдущему образу по его SHA-тегу.
 
 Кроме того, в новой версии пайплайна появился ```Health Check```, выполняющий до 15 попыток проверки сервера. Если все попытки неудачны, пайплайн завершается ошибкой.
 
@@ -242,3 +242,61 @@ RUN apt-get update \
 ![Trivy](Screens/SlimTrivy.png)
 
 Теперь все CRITICAL ушли. Ура!
+
+Напишем воркфлоу для легкого образа:
+
+```yml
+name: Trivy Security Gate (slim image)
+on: [push]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build slim image
+        run: docker build -t notes-backend:good -f backend/dockerfile.good_backend ./backend
+
+      - name: Run Trivy (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: notes-backend:good
+          severity: CRITICAL
+          exit-code: '1'
+          format: table
+```
+
+![Slim Backend](Screens/slim-backend.png)
+
+То есть Trivy пропустил образ.
+
+![Servis zhiv](Screens/servis-zhivoy.png)
+
+Наконец, показываем, что сервис жив.
+
+## Звездочка
+
+Итак, хранение версий по тегам у нас уже настроено (см. день 3). Теперь будем ломать прод. Для этого изменим файл app/\__init\__\.py.
+
+Было:
+```python
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+    }
+```
+
+Стало:
+```python
+@app.get("/health")
+def health():
+    return {
+        "status": "broken",
+    }, 500
+```
+
+
+
