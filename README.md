@@ -27,8 +27,6 @@ jobs:
         run: docker push ${{ secrets.DOCKER_USER }}/notes-backend:latest
         
       - name: Deploy
-        env:
-          GHCR_OWNER: choiros777
         run: |
           docker compose up -d
 
@@ -190,9 +188,6 @@ jobs:
           docker push ${{ secrets.DOCKER_USER }}/notes-backend:latest
 
       - name: Deploy
-        env:
-            GHCR_OWNER: choiros777
-            IMAGE_TAG: ${{ github.sha }}
         run: |
           docker compose pull backend
           docker compose build frontend
