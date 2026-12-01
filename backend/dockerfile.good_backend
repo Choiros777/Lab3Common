@@ -7,8 +7,7 @@
     # добавлена строка CMD ["gunicorn", "--bind", "0.0.0.0:5100", "run:app"], указывающая, что делать при запуске контейнера.
     # + создан .dockerignore
 
-FROM python:3.14-slim-bookworm AS builder
-#FROM python:3.14-slim-bookworm AS builder
+FROM python:3.14-slim-trixie AS builder
 # берем облегченную версию Python 3.14 (занимает меньше места)
 
 WORKDIR /app
@@ -22,7 +21,11 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # зависимости устанавливаются в отдельную папку /install
 
 # запуск приложения
-FROM python:3.14-slim-bookworm AS runtime
+FROM python:3.14-slim-trixie AS runtime
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

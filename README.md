@@ -166,7 +166,7 @@ jobs:
             -f backend/dockerfile.good_backend ./backend
 
       - name: Trivy Security Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: ${{ secrets.DOCKER_USER }}/notes-backend:${{ github.sha }}
           format: table
@@ -218,3 +218,20 @@ jobs:
 Также добавили уникальный тег вместо ```latest```. Теперь, если новая версия окажется неисправной, можно будет вернуться к предыдущему образу по его тегу.
 
 Кроме того, в новой версии пайплайна появился ```Health Check```, выполняющий до 15 попыток проверки сервера. Если все попытки неудачны, пайплайн завершается ошибкой.
+
+## День 4: чиним "жирный" образ
+
+Итак, возьмем легкий базовый образ и обновим пакеты.
+
+```dockerfile
+...
+FROM python:3.14-slim-trixie AS runtime
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+...
+```
+![Trivy](Screens/SlimTrivy.png)
+
+Теперь все CRITICAL ушли. Ура!
