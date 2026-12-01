@@ -1,4 +1,4 @@
-## День 1: Плохой пайплайн (Bad Practices)
+## День 1: плохой пайплайн (Bad Practices)
 
 После того, как мы ввели секреты в GithubActions, был написан bad practices.yml.
 
@@ -123,3 +123,98 @@ jobs:
 ![Trivy](Screens/FailGit2Triv.png)
 
 В итоге видно, что Trivy не пропускает жирный образ.
+
+## День 3: хороший пайплайн
+
+Теперь исправим исходный пайплайн.
+
+```yml
+name: Good Pipeline
+on: [push]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest ruff
+
+      - name: Lint
+        working-directory: backend
+        run: ruff check .
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t ${{ secrets.DOCKER_USER }}/notes-backend:${{ github.sha }} \
+            -t ${{ secrets.DOCKER_USER }}/notes-backend:latest \
+            -f backend/dockerfile.good_backend ./backend
+
+      - name: Trivy Security Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ secrets.DOCKER_USER }}/notes-backend:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: false
+          vuln-type: os,library
+          severity: CRITICAL
+          trivy-version: 'v0.58.2'
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3.4.0
+        with:
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PASS }}
+
+      - name: Push image
+        run: |
+          docker push ${{ secrets.DOCKER_USER }}/notes-backend:${{ github.sha }}
+          docker push ${{ secrets.DOCKER_USER }}/notes-backend:latest
+
+      - name: Deploy
+        run: |
+          docker compose pull backend
+          docker compose build frontend
+          docker compose up -d --no-build
+
+      - name: Health Check
+        run: |
+          for i in {1..15}; do
+            if curl -fsS http://localhost:5100/health; then
+              echo "Service is healthy!"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Service failed to start!"
+          docker compose logs backend
+          exit 1
+```
+Чем же хороша эта версия? Во-первых, мы обновили ```actions/checkout@v2``` до v4.2.2. Актуальная версия намного безопаснее.
+
+Во-вторых, добавили кеширование ```pip```, поэтому теперь при повторном запуске пайплайна одни и те же зависимости не будут загружаться еще раз.
+
+Перед сборкой теперь есть ```Lint```, который анализирует python-файлы и обнаруживает различные проблемы (вроде неиспользуемых импортов). 
+
+Что же такое ```Trivy Security Scan```? Этот блок отвечает за поиск уязвимостей в программном обеспечении. Например, если в образе используется старая версия библиотеки, для которой уже опубликована критическая уязвимость CVE, Trivy может её обнаружить. Так что Антарктида, к сожалению (или к счастью?), останется под контролем пингвинов.
+
+Также добавили уникальный тег вместо ```latest```. Теперь, если новая версия окажется неисправной, можно будет вернуться к предыдущему образу по его тегу.
+
+Кроме того, в новой версии пайплайна появился ```Health Check```, выполняющий до 15 попыток проверки сервера. Если все попытки неудачны, пайплайн завершается ошибкой.
