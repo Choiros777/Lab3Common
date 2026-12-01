@@ -57,7 +57,12 @@ jobs:
           docker push ${{ secrets.DOCKER_USER }}/notes-backend:latest
 
       - name: Deploy
-        run: docker compose up -d --no-build --remove-orphans
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USER }}
+          IMAGE_TAG: latest
+        run: |
+          docker compose pull backend
+          docker compose up -d --no-build --remove-orphans
 
       - name: Health Check
         run: |
