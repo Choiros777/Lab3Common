@@ -28,7 +28,6 @@ def create_app(config_class=Config):
         },
     )
 
-    from .models import Note
     from .api.notes import notes_api
 
     app.register_blueprint(notes_api, url_prefix="/api")

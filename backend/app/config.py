@@ -1,6 +1,8 @@
 import os
+from typing import ClassVar
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 class Config:
@@ -10,7 +12,7 @@ class Config:
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    SQLALCHEMY_ENGINE_OPTIONS = {
+    SQLALCHEMY_ENGINE_OPTIONS: ClassVar[dict] = {
         "pool_pre_ping": True,
         "pool_recycle": 1800,
     }

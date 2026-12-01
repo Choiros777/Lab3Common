@@ -61,6 +61,9 @@ jobs:
           docker compose pull backend
           docker compose build frontend
           docker compose up -d --no-build
+          env:
+            GHCR_OWNER: choiros777
+            IMAGE_TAG: ${{ github.sha }}
 
       - name: Health Check
         run: |
