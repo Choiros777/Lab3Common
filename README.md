@@ -223,6 +223,8 @@ jobs:
 
 Кроме того, в новой версии пайплайна появился ```Health Check```, выполняющий до 15 попыток проверки сервера. Если все попытки неудачны, пайплайн завершается ошибкой.
 
+![Good Pipeline](Screens/good-pipeline-ok.png)
+
 ## День 4: чиним "жирный" образ
 
 Итак, возьмем легкий базовый образ и обновим пакеты.
@@ -236,6 +238,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 ...
 ```
+![Good Backend](Screens/good-backend.png)
 ![Trivy](Screens/SlimTrivy.png)
 
 Теперь все CRITICAL ушли. Ура!
