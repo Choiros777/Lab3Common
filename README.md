@@ -323,17 +323,83 @@ image: ${DOCKER_USER:-local}/notes-backend:${IMAGE_TAG:-latest}
   curl.exe -i http://localhost:5100/health
 ```
 
+Здесь сначала собирается образ с тегом local/notes-backend:good - это версия с нормальным кодом в run app. И дальше проверяем, живой ли образ через healthcheck. Затем собирается плохой образ с испорченным healthcheck - здесь используются локальные теги good и bad для отката. Далее начинаем замер времени и откатываемся на good.
+
 ![badDocker](Screens/starTiming.png)
 
 ![badDocker](Screens/healthyStar.png)
 
-$env:DOCKER_USER="choiros777"
-2c1117f
-$env:IMAGE_TAG="2c1117f"; docker compose up -d
+Но однако лучше, когда можно откатываться по коммитам. Напишем специальный воркфлоу для отката (отдельный yaml).
+
+```yaml
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "SHA образа для отката"
+        required: true
+        type: string
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3.4.0
+        with:
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PASS }}
+
+      - name: Rollback backend to SHA
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USER }}
+          IMAGE_TAG: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          echo "Откат backend на тег $IMAGE_TAG"
+
+          START=$(date +%s)
+
+          docker compose pull backend
+          docker compose up -d --remove-orphans backend
+
+          ok=0
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:5100/health; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+
+          END=$(date +%s)
+          SEC=$((END - START))
+
+          if [ "$ok" -eq 1 ]; then
+            echo "Время отката: ${SEC} сек"
+            echo "Откат выполнен" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Тег: \`$IMAGE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "Время отката: **${SEC} сек**" >> "$GITHUB_STEP_SUMMARY"
+            curl -i http://localhost:5100/health
+          else
+            echo "сервис не поднялся"
+            docker compose logs backend
+            exit 1
+          fi
+
+```
+Общая идея такая - нажимаем Run workflow, вписываем SHA предыдущей рабочей версии - и джоба: логинится в Docker Hub, тянет образ с этим тегом, пересоздаёт на нём backend через compose, ждёт, пока /health реально ответит 200, и замеряет время от pull до первого успешного ответа. Если сервис не поднялся за 30 секунд — джоба краснеет и показывает логи, чтобы не было молча зелёного отката. 
+
+Эта штука запускается только вручную из вкладки Actions, а не по пушу (вторая строчка). При начале джобы нужно передать inputs.sha  - хеш нужного коммита, куда хочется откатиться.Rollback backend to SHA — основной шаг отката: set -euo pipefail заставляет упасть при любой ошибке. env пробрасывает DOCKER_USER из секретов и IMAGE_TAG из входного sha в шаг. Дальше в цикле делаются запросы, пока не получается ответ 200 ОК. 
 
 
+![badDocker](Screens/rollbackHash.png)
+![badDocker](Screens/rollbackFull.png)
 
-
-8ecdea34c3cddcbe38b770b36e173f92a1857cdc
-
-
+Видно, что в этом случае время отката быстрее, чем локальное время отката.

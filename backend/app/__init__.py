@@ -35,18 +35,18 @@ def create_app(config_class=Config):
     @app.get("/health")
 
     # Чтоб исправить раскомменть это
-    # def health():
-    #     return {
-    #         "status": "ok",
-    #     }
+    def health():
+        return {
+            "status": "ok",
+        }
     
     
     ## Чтобы все сломать, нужно раскомментить этот фрагмент
     
-    def health():
-        return {
-            "status": "broken",
-        }, 500
+    # def health():
+    #     return {
+    #         "status": "broken",
+    #     }, 500
     
 
     return app
