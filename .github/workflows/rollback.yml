@@ -3,8 +3,8 @@ name: Rollback
 on:
   workflow_dispatch:
     inputs:
-      sha:
-        description: "SHA образа для отката"
+      prev_sha:
+        description: 'SHA коммита'
         required: true
         type: string
 
@@ -13,45 +13,48 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4.2.2
+      - name: Checkout 
+        uses: actions/checkout@v4
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3.4.0
+      - name: Login 
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_PASS }}
 
-      - name: Rollback backend to SHA
+      - name: restart back on previous image
         env:
           DOCKER_USER: ${{ secrets.DOCKER_USER }}
-          IMAGE_TAG: ${{ inputs.sha }}
+          IMAGE_TAG: ${{ inputs.prev_sha }}
+          DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@db:5432/notes_service
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
-          set -euo pipefail
-          echo "Откат backend на тег $IMAGE_TAG"
+          set -e
+          echo "Rolling back to image: $DOCKER_USER/notes-backend:$IMAGE_TAG "
 
           START=$(date +%s)
 
-          docker compose pull backend
-          docker compose up -d --remove-orphans backend
+          docker pull $DOCKER_USER/notes-backend:$IMAGE_TAG
 
-          ok=0
-          for i in $(seq 1 15); do
+          IMAGE_TAG=$IMAGE_TAG docker compose up -d --no-deps backend
+
+          for i in {1..30}; do
             if curl -fsS http://localhost:5100/health; then
-              ok=1
-              break
+              END=$(date +%s)
+              echo ""
+              echo "ROLLBACK_TIME=$((END-START))s"
+              echo "Rollback finished successfully"
+              exit 0
             fi
             sleep 2
           done
 
-          END=$(date +%s)
-          SEC=$((END - START))
+          echo "FAIL"
+          docker compose logs backend
+          exit 1
 
-          if [ "$ok" -eq 1 ]; then
-            echo "OK. Время отката: ${SEC} сек"
-            curl -i http://localhost:5100/health
-          else
-            echo "сервис не поднялся"
-            docker compose logs backend
-            exit 1
-          fi
+      - name: proof of rollback
+        run: |
+          echo "Running containers"
+          docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+          curl -i http://localhost:5100/health
