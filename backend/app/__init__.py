@@ -33,17 +33,20 @@ def create_app(config_class=Config):
     app.register_blueprint(notes_api, url_prefix="/api")
 
     @app.get("/health")
-    def health():
-        return {
-            "status": "ok",
-        }
-    """
-    Чтобы все сломать, нужно раскомментить этот фрагмент
+
+    #Чтоб исправить раскомменть это
+    # def health():
+    #     return {
+    #         "status": "ok",
+    #     }
+    
+    
+    ## Чтобы все сломать, нужно раскомментить этот фрагмент
     
     def health():
         return {
             "status": "broken",
         }, 500
-    """
+    
 
     return app
