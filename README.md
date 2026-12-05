@@ -298,5 +298,40 @@ def health():
     }, 500
 ```
 
+Закоммитим эту прелесть и посмотрим, что выйдет.
+image: ${DOCKER_USER:-local}/notes-backend:${IMAGE_TAG:-latest}
+![Servis zhiv](Screens/BreakProd1.png)
+Как видно, упали 3 проверки из 4. Не упал только воркфлоу триви, который, собственно, и не проверяет, здоров ли наш образ, а только смотрит на предмет страшных вирусов, уязвимостей и прочего. Вот так выглядит упавший good workflow. 
+![Servis zhiv](Screens/BreakProd2.png)
+
+В хорошем пайплайне (см. День 3) при каждой сборке мы вешаем на образ два тега: latest и ${{ github.sha }} (уникальный хеш коммита). Все предыдущие версии сохраняются в Docker Hub. Это значит, что в любой момент времени у нас есть доступ к любому предыдущему рабочему образу, а не только к последнему latest. Это и позволяет откатываться на прошлую версию.
+
+![badDocker](Screens/starBreak.png)
+
+```bash
+  # рабочий образ (код со status: ok, нормальный ямл)
+  docker build -t local/notes-backend:good -f backend/dockerfile.good_backend ./backend
+  curl.exe -i http://localhost:5100/health
+  # не рабочий образ (испорченный ямл)
+  docker build -t local/notes-backend:bad -f backend/dockerfile.good_backend ./backend
+  $start = Get-Date
+  $env:IMAGE_TAG="good"
+  docker compose up -d
+  $end = Get-Date
+  $total = ($end - $start).TotalSeconds
+  Write-Host "Время отката: $total секунд"
+  curl.exe -i http://localhost:5100/health
+```
+
+![badDocker](Screens/starTiming.png)
+
+![badDocker](Screens/healthyStar.png)
+
+$env:DOCKER_USER="choiros777"
+2c1117f
+$env:IMAGE_TAG="2c1117f"; docker compose up -d
 
 
+
+
+8ecdea34c3cddcbe38b770b36e173f92a1857cdc

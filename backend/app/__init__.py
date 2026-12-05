@@ -34,7 +34,7 @@ def create_app(config_class=Config):
 
     @app.get("/health")
 
-    #Чтоб исправить раскомменть это
+    # Чтоб исправить раскомменть это
     # def health():
     #     return {
     #         "status": "ok",
