@@ -3,8 +3,8 @@ name: Rollback
 on:
   workflow_dispatch:
     inputs:
-      prev_sha:
-        description: 'SHA коммита'
+      sha:
+        description: "SHA образа для отката"
         required: true
         type: string
 
@@ -13,48 +13,48 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout 
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
 
-      - name: Login 
-        uses: docker/login-action@v3
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3.4.0
         with:
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_PASS }}
 
-      - name: restart back on previous image
+      - name: Rollback backend to SHA
         env:
           DOCKER_USER: ${{ secrets.DOCKER_USER }}
-          IMAGE_TAG: ${{ inputs.prev_sha }}
-          DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@db:5432/notes_service
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          IMAGE_TAG: ${{ inputs.sha }}
         run: |
-          set -e
-          echo "Rolling back to image: $DOCKER_USER/notes-backend:$IMAGE_TAG "
+          set -euo pipefail
+          echo "Откат backend на тег $IMAGE_TAG"
 
           START=$(date +%s)
 
-          docker pull $DOCKER_USER/notes-backend:$IMAGE_TAG
+          docker compose pull backend
+          docker compose up -d --remove-orphans backend
 
-          IMAGE_TAG=$IMAGE_TAG docker compose up -d --no-deps backend
-
-          for i in {1..30}; do
+          ok=0
+          for i in $(seq 1 15); do
             if curl -fsS http://localhost:5100/health; then
-              END=$(date +%s)
-              echo ""
-              echo "ROLLBACK_TIME=$((END-START))s"
-              echo "Rollback finished successfully"
-              exit 0
+              ok=1
+              break
             fi
             sleep 2
           done
 
-          echo "FAIL"
-          docker compose logs backend
-          exit 1
+          END=$(date +%s)
+          SEC=$((END - START))
 
-      - name: proof of rollback
-        run: |
-          echo "Running containers"
-          docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
-          curl -i http://localhost:5100/health
+          if [ "$ok" -eq 1 ]; then
+            echo "Время отката: ${SEC} сек"
+            echo "Откат выполнен" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Тег: \`$IMAGE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "Время отката: **${SEC} сек**" >> "$GITHUB_STEP_SUMMARY"
+            curl -i http://localhost:5100/health
+          else
+            echo "сервис не поднялся"
+            docker compose logs backend
+            exit 1
+          fi
